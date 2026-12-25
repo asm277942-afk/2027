@@ -1157,15 +1157,15 @@ function importFile(file){
   r.readAsText(file);
 }
 
-/* ---------- sync (GitHub gist) ---------- */
-var TOKEN_KEY='tracker2027.token',GIST_KEY='tracker2027.gist',LAST_KEY='tracker2027.lastSync';
-var GIST_FILE='2027-data.json';
+/* ---------- sync (GitHub private repo) ---------- */
+var TOKEN_KEY='tracker2027.token',SHA_KEY='tracker2027.filesha',LAST_KEY='tracker2027.lastSync';
+var REPO='asm277942-afk/2027-data',DATA_FILE='2027-data.json';
 var syncTimer=null,syncing=false,applyingRemote=false,syncTxt='',syncCls='';
 
 function getToken(){try{return localStorage.getItem(TOKEN_KEY)||'';}catch(e){return '';}}
 function setToken(t){try{if(t)localStorage.setItem(TOKEN_KEY,t);else localStorage.removeItem(TOKEN_KEY);}catch(e){}}
-function getGistId(){try{return localStorage.getItem(GIST_KEY)||'';}catch(e){return '';}}
-function setGistId(id){try{if(id)localStorage.setItem(GIST_KEY,id);else localStorage.removeItem(GIST_KEY);}catch(e){}}
+function getSha(){try{return localStorage.getItem(SHA_KEY)||'';}catch(e){return '';}}
+function setSha(s){try{if(s)localStorage.setItem(SHA_KEY,s);else localStorage.removeItem(SHA_KEY);}catch(e){}}
 function getLastSync(){try{return Number(localStorage.getItem(LAST_KEY)||0);}catch(e){return 0;}}
 function setLastSync(){try{localStorage.setItem(LAST_KEY,String(Date.now()));}catch(e){}}
 function hhmm(ts){var d=ts?new Date(ts):new Date();return pad2(d.getHours())+':'+pad2(d.getMinutes());}
@@ -1187,15 +1187,16 @@ function gh(method,path,body){
       if(!r.ok){var er=new Error((j&&j.message)||('HTTP '+r.status));er.status=r.status;throw er;}
       return j;})});
 }
-function pushGist(id){
-  var files={};files[GIST_FILE]={content:payload()};
-  return gh('PATCH','/gists/'+id,{files:files}).then(function(){
+function b64e(s){return btoa(unescape(encodeURIComponent(s)));}
+function b64d(s){return decodeURIComponent(escape(atob(String(s).replace(/\s+/g,''))));}
+function dataPath(){return '/repos/'+REPO+'/contents/'+DATA_FILE;}
+function getRemoteFile(){return gh('GET',dataPath());}
+function putRemoteFile(){
+  var body={message:'sync '+hhmm(),content:b64e(payload())},sha=getSha();
+  if(sha)body.sha=sha;
+  return gh('PUT',dataPath(),body).then(function(r){
+    if(r&&r.content&&r.content.sha)setSha(r.content.sha);
     setLastSync();syncMsg('آخر مزامنة '+hhmm(),'ok');return 'pushed';});
-}
-function createGist(){
-  var files={};files[GIST_FILE]={content:payload()};
-  return gh('POST','/gists',{description:'2027 tracker — بيانات موقع 2027',public:false,files:files}).then(function(g){
-    setGistId(g.id);setLastSync();syncMsg('آخر مزامنة '+hhmm(),'ok');return 'created';});
 }
 function applyRemote(remote){
   applyingRemote=true;
@@ -1207,24 +1208,6 @@ function applyRemote(remote){
   syncMsg('آخر مزامنة '+hhmm(),'ok');
   toast('اتزامنت البيانات','جالك تحديث من الجهاز التاني.');
 }
-function adoptOrPush(id){
-  return gh('GET','/gists/'+id).then(function(g){
-    var remote=null;
-    if(g&&g.files&&g.files[GIST_FILE]){try{remote=JSON.parse(g.files[GIST_FILE].content);}catch(e){remote=null;}}
-    if(remote&&remote.data&&Object.keys(remote.data).length&&(remote.updatedAt||0)>(S.updatedAt||0)){
-      applyRemote(remote);return 'pulled';
-    }
-    return pushGist(id);
-  });
-}
-function findOrCreate(){
-  return gh('GET','/gists?per_page=100').then(function(list){
-    var found=null;
-    (list||[]).forEach(function(g){if(!found&&g.files&&g.files[GIST_FILE])found=g.id;});
-    if(found){setGistId(found);return adoptOrPush(found);}
-    return createGist();
-  });
-}
 function syncNow(manual){
   if(!getToken()){
     syncMsg('مش متزامن — ضيف التوكن','warn');
@@ -1233,16 +1216,17 @@ function syncNow(manual){
   }
   if(syncing)return Promise.resolve(false);
   syncing=true;syncMsg('بيعمل مزامنة…','busy');
-  var id=getGistId();
-  var start=id?gh('GET','/gists/'+id):Promise.resolve(null);
-  return start.then(function(g){
-    if(!g||!g.files||!g.files[GIST_FILE]) return id?pushGist(id):findOrCreate();
-    var remote=null;try{remote=JSON.parse(g.files[GIST_FILE].content);}catch(e){}
+  return getRemoteFile().then(function(f){
+    if(!f||!f.content){setSha('');return putRemoteFile();}
+    setSha(f.sha||'');
+    var remote=null;
+    try{remote=JSON.parse(b64d(f.content));}catch(e){remote=null;}
     if(remote&&remote.data&&(remote.updatedAt||0)>(S.updatedAt||0)){applyRemote(remote);return 'pulled';}
-    return pushGist(id);
+    return putRemoteFile();
   }).catch(function(e){
     if(e&&e.status===401){syncMsg('التوكن مش مقبول — اعمل واحد جديد','bad');}
-    else if(e&&e.status===404){setGistId('');return createGist();}
+    else if(e&&e.status===409){setSha('');syncMsg('فيه تحديث — دوس مزامنة الآن','warn');}
+    else if(e&&e.status===404){syncMsg('مش لاقي مكان البيانات — قولي','bad');}
     else{syncMsg('فيه مشكلة في الاتصال — جرّب مزامنة الآن','bad');}
     if(manual)toast('المزامنة مش شغالة','شوف التوكن والإنترنت وجرب تاني.');
     return false;
@@ -1275,13 +1259,13 @@ document.addEventListener('click',function(ev){
   if(act==='sync-save'){
     var tk=el('syncToken')?String(el('syncToken').value||'').trim():'';
     if(tk.length<20){ toast('التوكن مش كامل','الصق التوكن كله زي ما نسخته من جيت هاب.'); return; }
-    setToken(tk); setGistId('');
+    setToken(tk); setSha('');
     if(el('syncToken')) el('syncToken').value='';
     toast('اتحفظ التوكن','جاري أول مزامنة…');
     syncNow(true); render(); return;
   }
   if(act==='sync-clear'){
-    setToken(''); setGistId('');
+    setToken(''); setSha('');
     syncMsg('مش متزامن — ضيف التوكن','warn');
     toast('اتمسح التوكن','المزامنة وقفت على الجهاز ده.');
     render(); return;
