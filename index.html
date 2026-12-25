@@ -197,12 +197,46 @@ textarea.note::placeholder{color:var(--muted2)}
 /* bottom nav */
 .nav{position:fixed;inset-inline:0;bottom:0;z-index:30;background:rgba(14,21,32,.92);backdrop-filter:blur(14px);
   border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-.nav-in{max-width:600px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
-.nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px 6px;border-radius:12px;
-  color:var(--muted2);font-size:9.5px;font-weight:600}
+.nav-in{max-width:600px;margin:0 auto;display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
+.nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;border-radius:11px;
+  color:var(--muted2);font-size:9px;font-weight:600}
 .nav button .ic{font-size:18px;line-height:1.1;filter:grayscale(1);opacity:.72}
 .nav button.on{color:var(--blue);background:rgba(76,194,255,.08)}
 .nav button.on .ic{filter:none;opacity:1}
+
+/* roadmap */
+.road{margin-top:2px}
+.rcat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 15px 12px}
+.rcat.lock{opacity:.6}
+.rcat.open{border-color:rgba(76,194,255,.42)}
+.rcat.full{border-color:rgba(55,214,122,.42)}
+.rhead{display:flex;align-items:center;gap:10px;width:100%;text-align:start;padding:0}
+.rtxt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.rname{font-size:14.5px;font-weight:700}
+.rsub{font-size:10.5px;color:var(--muted2);direction:ltr;text-align:right;letter-spacing:.2px}
+.rprog{font-size:11.5px;color:var(--muted2);background:var(--card2);border:1px solid var(--line2);
+  border-radius:8px;padding:3px 7px;min-width:36px;text-align:center}
+.rcat.full .rprog{color:var(--green);border-color:rgba(55,214,122,.35)}
+.ric{font-size:13px;color:var(--muted2);width:18px;text-align:center;flex:0 0 18px}
+.rcat.open .ric{color:var(--blue)}
+.rbar{height:6px;border-radius:99px;background:rgba(255,255,255,.07);margin-top:11px;overflow:hidden}
+.rbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2E9BD6,var(--blue));transition:width .35s ease}
+.rcat.full .rbar i{background:linear-gradient(90deg,#25A85C,var(--green))}
+.rwhy{font-size:11.5px;color:var(--muted2);margin-top:9px;line-height:1.7}
+.rlink{width:1px;height:11px;background:var(--line2);margin:0 auto}
+.ritems{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
+.ritem{display:flex;align-items:center;gap:11px;width:100%;text-align:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.ritem:last-child{border-bottom:0;padding-bottom:2px}
+.rcirc{width:21px;height:21px;border-radius:50%;border:2px solid rgba(255,255,255,.22);flex:0 0 21px;
+  display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;color:#06131F;transition:all .15s ease}
+.ritem.on .rcirc{background:var(--green);border-color:var(--green)}
+.rlabel{font-size:13.5px;color:var(--text);flex:1}
+.ritem.on .rlabel{color:var(--muted)}
+.rempty{font-size:11.5px;color:var(--muted2);padding:10px 0}
+.rfinal{background:var(--card);border:1px solid rgba(245,185,66,.32);border-radius:var(--r);padding:15px}
+.rfinal.lock{opacity:.72;border-color:var(--line)}
+.rfinal .ft{font-size:14.5px;font-weight:700;margin-bottom:5px}
+.rfinal .fd{font-size:11.5px;color:var(--muted2);line-height:1.8}
 
 /* sheet / modal */
 .scrim{position:fixed;inset:0;background:rgba(4,8,13,.72);z-index:40;backdrop-filter:blur(2px)}
@@ -358,7 +392,8 @@ var ICONS={
   weight:'<path d="M6.5 8.5h11a2 2 0 0 1 2 2.3l-1.2 7.4a2 2 0 0 1-2 1.7H7.7a2 2 0 0 1-2-1.7L4.5 10.8a2 2 0 0 1 2-2.3z"/><path d="M9.4 8.4a2.6 2.6 0 1 1 5.2 0"/>',
   moon:'<path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
   clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-  shield:'<path d="M12 3.4 5 6.2v5.4c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6.2z"/>'
+  shield:'<path d="M12 3.4 5 6.2v5.4c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6.2z"/>',
+  map:'<path d="M4 6.6 9.2 4l5.6 2.6L20 4v13.4L14.8 20l-5.6-2.6L4 20z"/><path d="M9.2 4v13.4M14.8 6.6V20"/>'
 };
 function ic(name,size){
   return '<svg class="ico" viewBox="0 0 24 24" width="'+(size||20)+'" height="'+(size||20)+'" fill="none" '+
@@ -403,6 +438,7 @@ function seed(){
       {id:uid(),name:'اللياقة',level:1}
     ],
     reviews:{},
+    roadmap:{done:{}},
     sessions:[],
     settings:{lastExport:null},
     ui:{month:null}
@@ -416,6 +452,8 @@ function migrate(s){
   if(!Array.isArray(s.weights)) s.weights=b.weights;
   if(!Array.isArray(s.achievements)) s.achievements=b.achievements;
   if(!Array.isArray(s.sessions)) s.sessions=[];
+  if(!s.roadmap||typeof s.roadmap!=='object') s.roadmap={done:{}};
+  if(!s.roadmap.done||typeof s.roadmap.done!=='object') s.roadmap.done={};
   if(!s.days||typeof s.days!=='object') s.days={};
   if(!s.reviews||typeof s.reviews!=='object') s.reviews={};
   if(!s.settings||typeof s.settings!=='object') s.settings={lastExport:null};
@@ -614,6 +652,7 @@ var TABS=[
   {id:'goals', label:'الأهداف',  ic:'target'},
   {id:'today', label:'اليوم',    ic:'pen'},
   {id:'ach',   label:'إنجازات',  ic:'trophy'},
+  {id:'future',label:'المستقبل', ic:'map'},
   {id:'skills',label:'مهارات',   ic:'brain'},
   {id:'stats', label:'إحصائيات', ic:'chart'}
 ];
@@ -912,6 +951,107 @@ function viewSkills(){
   return h;
 }
 
+/* ---------- future: cybersecurity roadmap ---------- */
+/* Structure taken from his own roadmap (queststandalone). Categories, their order and the
+   items listed are his; a category whose items could not be read keeps an empty list
+   rather than invented ones. */
+var ROADMAP=[
+  {key:'cf',  name:'أساسيات الحاسوب',        sub:'Computer Fundamentals', items:[
+    'فهم Software&Hardware',
+    'فهم Operating Systems',
+    'اساسيات Windows',
+    'اساسيات Linux',
+    'فهم الملفات وال Processes',
+    'اساسيات Command Line']},
+  {key:'net', name:'الشبكات',                 sub:'Networking', items:[]},
+  {key:'lin', name:'لينكس',                   sub:'Linux', items:[]},
+  {key:'prg', name:'البرمجة والسكريبت',       sub:'Programming / Scripting', items:[]},
+  {key:'sec', name:'أساسيات الأمن السيبراني',  sub:'Cybersecurity Fundamentals', items:[]},
+  {key:'web', name:'أمن الويب',               sub:'Web Security', items:[]},
+  {key:'off', name:'الأمن الهجومي',           sub:'Offensive Security', items:[]},
+  {key:'def', name:'الأمن الدفاعي',           sub:'Defensive Security', items:[]}
+];
+var ROAD_FINAL={key:'spec',name:'التخصص',sub:'Specialization'};
+var roadOpen={};
+
+function roadDone(){ return (S.roadmap&&S.roadmap.done)||{}; }
+function roadCatDone(c){ var d=roadDone(),n=0; for(var i=0;i<c.items.length;i++){ if(d[c.key+':'+i]) n++; } return n; }
+function roadCatFull(c){ return c.items.length>0 && roadCatDone(c)===c.items.length; }
+function roadUnlocked(i){ return i<=0 ? true : roadCatFull(ROADMAP[i-1]); }
+function roadAllBasicDone(){ for(var i=0;i<ROADMAP.length;i++){ if(!roadCatFull(ROADMAP[i])) return false; } return true; }
+function roadLeftBefore(i){ var c=ROADMAP[i-1]; return c.items.length-roadCatDone(c); }
+function roadItemsDone(){ var n=0; ROADMAP.forEach(function(c){ n+=roadCatDone(c); }); return n; }
+function roadCatsDone(){ var n=0; ROADMAP.forEach(function(c){ if(roadCatFull(c)) n++; }); return n; }
+function roadCatByKey(k){ var r=null; ROADMAP.forEach(function(c){ if(c.key===k) r=c; }); return r; }
+function roadIndexByKey(k){ var r=-1; ROADMAP.forEach(function(c,i){ if(c.key===k) r=i; }); return r; }
+
+function viewFuture(){
+  var cats=ROADMAP.length+1, cd=roadCatsDone(), items=roadItemsDone();
+  var h='<div class="sec-title" style="margin-top:8px"><h2>المستقبل</h2><span class="sub">'+cd+' من '+cats+' مراحل</span></div>';
+  h+='<div class="card">'+
+       '<div class="grow"><div class="t"><b>خريطة المهارات</b><span class="num">'+items+' مهمة معلّمة</span></div>'+
+       '<div class="bar '+(cd===cats?'done':'')+'"><i style="width:'+(cd/cats*100).toFixed(1)+'%"></i></div></div>'+
+       '<div class="tiny muted" style="margin-top:12px;line-height:1.9">كل مرحلة تفتح اللي بعدها لما تخلّص اللي قبلها. دوس على القسم تشوف مهامه، وعلّم على المهمة اللي خلصتها.</div>'+
+     '</div>';
+  h+='<div class="road">';
+  ROADMAP.forEach(function(c,i){
+    var un=roadUnlocked(i), d=roadCatDone(c), n=c.items.length, full=roadCatFull(c);
+    var open=!!roadOpen[c.key]&&un;
+    h+='<div class="rcat'+(un?'':' lock')+(open?' open':'')+(full?' full':'')+'">';
+    h+='<button class="rhead" data-act="road-cat" data-key="'+c.key+'">'+
+         '<span class="rtxt"><span class="rname">'+esc(c.name)+'</span><span class="rsub">'+esc(c.sub)+'</span></span>'+
+         '<span class="rprog num">'+d+'/'+n+'</span>'+
+         '<span class="ric">'+(un?(open?'▴':(full?'✓':'▾')):'🔒')+'</span>'+
+       '</button>';
+    h+='<div class="rbar"><i style="width:'+(n?(d/n*100):0).toFixed(1)+'%"></i></div>';
+    if(!un){
+      var lb=roadLeftBefore(i);
+      h+='<div class="rwhy">'+(lb>0
+        ? 'مقفول — فاضل '+lb+' مهمة في «'+esc(ROADMAP[i-1].name)+'»'
+        : 'مقفول — خلّص «'+esc(ROADMAP[i-1].name)+'» الأول')+'</div>';
+    }
+    if(open){
+      h+='<div class="ritems">';
+      if(!c.items.length){
+        h+='<div class="rempty">مهام القسم ده لسه ما وصلتش.</div>';
+      }
+      c.items.forEach(function(it,j){
+        var on=!!roadDone()[c.key+':'+j];
+        h+='<button class="ritem'+(on?' on':'')+'" data-act="road-item" data-key="'+c.key+'" data-i="'+j+'">'+
+             '<span class="rlabel">'+esc(it)+'</span>'+
+             '<span class="rcirc">'+(on?'✓':'')+'</span>'+
+           '</button>';
+      });
+      h+='</div>';
+    }
+    h+='</div>';
+    h+='<div class="rlink"></div>';
+  });
+  var fu=roadAllBasicDone();
+  h+='<div class="rfinal'+(fu?'':' lock')+'">';
+  h+='<div class="rhead" style="margin-bottom:0"><span class="rtxt"><span class="rname">'+esc(ROAD_FINAL.name)+'</span>'+
+     '<span class="rsub">'+esc(ROAD_FINAL.sub)+'</span></span><span class="ric">'+(fu?'▾':'🔒')+'</span></div>';
+  if(fu){
+    h+='<div class="ritems">';
+    if(!ROAD_FINAL.items||!ROAD_FINAL.items.length){
+      h+='<div class="rempty">مهام التخصص لسه ما وصلتش.</div>';
+    }else{
+      ROAD_FINAL.items.forEach(function(it,j){
+        var on=!!roadDone()[ROAD_FINAL.key+':'+j];
+        h+='<button class="ritem'+(on?' on':'')+'" data-act="road-item" data-key="'+ROAD_FINAL.key+'" data-i="'+j+'">'+
+             '<span class="rlabel">'+esc(it)+'</span><span class="rcirc">'+(on?'✓':'')+'</span></button>';
+      });
+    }
+    h+='</div>';
+  }else{
+    var leftTotal=0;
+    ROADMAP.forEach(function(c){ leftTotal+=c.items.length-roadCatDone(c); });
+    h+='<div class="fd" style="margin-top:11px">يفتح بعد إكمال كل المراحل الأساسية.'+(leftTotal>0?'<br>فاضل '+leftTotal+' مهمة في المراحل الأساسية.':'')+'</div>';
+  }
+  h+='</div>';
+  return h;
+}
+
 /* ---------- stats ---------- */
 function monthKey(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1);}
 function viewStats(){
@@ -1042,6 +1182,7 @@ function render(){
   else if(active==='today') html=viewToday();
   else if(active==='ach') html=viewAch();
   else if(active==='skills') html=viewSkills();
+  else if(active==='future') html=viewFuture();
   else html=viewStats();
   el('view').innerHTML=html;
   if(active==='home') paintSync();
@@ -1343,6 +1484,35 @@ document.addEventListener('click',function(ev){
     if(!confirm('تحذف المهارة دي؟')) return;
     S.skills=S.skills.filter(function(x){return x.id!==t.getAttribute('data-id');});
     save(); render(); return;
+  }
+  if(act==='road-cat'){
+    var rk=t.getAttribute('data-key'), ri=roadIndexByKey(rk);
+    if(ri<0) return;
+    if(!roadUnlocked(ri)){
+      toast('القسم مقفول','خلّص «'+ROADMAP[ri-1].name+'» الأول — فاضل '+roadLeftBefore(ri)+' مهمة.');
+      return;
+    }
+    roadOpen[rk]=!roadOpen[rk]; render(); return;
+  }
+  if(act==='road-item'){
+    var ck=t.getAttribute('data-key'), ci=Number(t.getAttribute('data-i'));
+    var cat=roadCatByKey(ck);
+    if(ck===ROAD_FINAL.key){
+      var idf=ck+':'+ci;
+      if(S.roadmap.done[idf]) delete S.roadmap.done[idf]; else S.roadmap.done[idf]=Date.now();
+      save(); render(); return;
+    }
+    if(!cat) return;
+    var was=roadCatFull(cat), id=ck+':'+ci;
+    if(S.roadmap.done[id]) delete S.roadmap.done[id]; else S.roadmap.done[id]=Date.now();
+    save();
+    if(!was&&roadCatFull(cat)){
+      var nx=null; ROADMAP.forEach(function(c,i){ if(c.key===ck&&ROADMAP[i+1]) nx=ROADMAP[i+1]; });
+      if(nx){ roadOpen[nx.key]=true; render(); toast('فتح قسم '+nx.name,'كمّل عليه واحدة واحدة.'); }
+      else{ render(); toast('خلصت المراحل الأساسية','التخصص بقى مفتوح.'); }
+      return;
+    }
+    render(); return;
   }
   if(act==='month'){
     var m=S.ui.month?parseKey(S.ui.month+'-01'):new Date(today().getFullYear(),today().getMonth(),1);
