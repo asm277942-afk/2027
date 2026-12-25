@@ -1224,9 +1224,9 @@ function syncNow(manual){
     if(remote&&remote.data&&(remote.updatedAt||0)>(S.updatedAt||0)){applyRemote(remote);return 'pulled';}
     return putRemoteFile();
   }).catch(function(e){
-    if(e&&e.status===401){syncMsg('التوكن مش مقبول — اعمل واحد جديد','bad');}
+    if(e&&e.status===401){setToken('');setSha('');syncMsg('التوكن مش مقبول — الصق التوكن الجديد','bad');}
     else if(e&&e.status===409){setSha('');syncMsg('فيه تحديث — دوس مزامنة الآن','warn');}
-    else if(e&&e.status===404){syncMsg('مش لاقي مكان البيانات — قولي','bad');}
+    else if(e&&e.status===404){setToken('');setSha('');syncMsg('التوكن القديم مش هينفع — الصق التوكن الجديد','warn');}
     else{syncMsg('فيه مشكلة في الاتصال — جرّب مزامنة الآن','bad');}
     if(manual)toast('المزامنة مش شغالة','شوف التوكن والإنترنت وجرب تاني.');
     return false;
