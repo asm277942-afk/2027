@@ -1335,9 +1335,12 @@ function importFile(file){
 }
 
 /* ---------- sync (GitHub private repo) ---------- */
-var TOKEN_KEY='tracker2027.token',SHA_KEY='tracker2027.filesha',LAST_KEY='tracker2027.lastSync';
+/* pull → merge → push. A device no longer overwrites the other one just because its
+   own copy is newer: the two sides are merged field by field first, and only a field
+   that both sides changed falls back to the timestamp. */
+var TOKEN_KEY='tracker2027.token',SHA_KEY='tracker2027.filesha',LAST_KEY='tracker2027.lastSync',BASE_KEY='tracker2027.syncbase';
 var REPO='asm277942-afk/2027-data',DATA_FILE='2027-data.json';
-var syncTimer=null,syncing=false,applyingRemote=false,syncTxt='',syncCls='';
+var syncTimer=null,syncing=false,syncQueued=false,applyingRemote=false,syncTxt='',syncCls='';
 
 function getToken(){try{return localStorage.getItem(TOKEN_KEY)||'';}catch(e){return '';}}
 function setToken(t){try{if(t)localStorage.setItem(TOKEN_KEY,t);else localStorage.removeItem(TOKEN_KEY);}catch(e){}}
@@ -1345,6 +1348,10 @@ function getSha(){try{return localStorage.getItem(SHA_KEY)||'';}catch(e){return 
 function setSha(s){try{if(s)localStorage.setItem(SHA_KEY,s);else localStorage.removeItem(SHA_KEY);}catch(e){}}
 function getLastSync(){try{return Number(localStorage.getItem(LAST_KEY)||0);}catch(e){return 0;}}
 function setLastSync(){try{localStorage.setItem(LAST_KEY,String(Date.now()));}catch(e){}}
+/* the state as it was at the end of the last good sync on this device: the common
+   ancestor that tells a real edit apart from "the other device still has the old value" */
+function getBase(){try{var r=localStorage.getItem(BASE_KEY);return r?JSON.parse(r):null;}catch(e){return null;}}
+function setBase(s){try{localStorage.setItem(BASE_KEY,JSON.stringify(s));}catch(e){}}
 function hhmm(ts){var d=ts?new Date(ts):new Date();return pad2(d.getHours())+':'+pad2(d.getMinutes());}
 function syncMsg(t,c){syncTxt=t;syncCls=c||'';paintSync();}
 function paintSync(){
@@ -1353,7 +1360,8 @@ function paintSync(){
   var f=el('syncToken');
   if(f&&getToken()) f.setAttribute('placeholder','التوكن محفوظ على الجهاز ده — الصق واحد جديد لو عايز تغيّره');
 }
-function payload(){return JSON.stringify({app:'2027-tracker',version:2,updatedAt:S.updatedAt||0,data:S});}
+function payloadOf(state){return JSON.stringify({app:'2027-tracker',version:2,updatedAt:state.updatedAt||0,data:state});}
+function payload(){return payloadOf(S);}
 function gh(method,path,body){
   var h={'Accept':'application/vnd.github+json'},tk=getToken();
   if(tk)h['Authorization']='Bearer '+tk;
@@ -1368,22 +1376,192 @@ function b64e(s){return btoa(unescape(encodeURIComponent(s)));}
 function b64d(s){return decodeURIComponent(escape(atob(String(s).replace(/\s+/g,''))));}
 function dataPath(){return '/repos/'+REPO+'/contents/'+DATA_FILE;}
 function getRemoteFile(){return gh('GET',dataPath());}
-function putRemoteFile(){
-  var body={message:'sync '+hhmm(),content:b64e(payload())},sha=getSha();
-  if(sha)body.sha=sha;
-  return gh('PUT',dataPath(),body).then(function(r){
-    if(r&&r.content&&r.content.sha)setSha(r.content.sha);
-    setLastSync();syncMsg('آخر مزامنة '+hhmm(),'ok');return 'pushed';});
+
+/* ---------- merge (pull-then-push) ---------- */
+function clone(x){return x==null?x:JSON.parse(JSON.stringify(x));}
+function canon(x){
+  if(x===undefined) return 'null';
+  if(x===null||typeof x!=='object') return JSON.stringify(x);
+  if(Array.isArray(x)) return '['+x.map(canon).join(',')+']';
+  var ks=Object.keys(x).sort();
+  return '{'+ks.map(function(k){return JSON.stringify(k)+':'+canon(x[k]);}).join(',')+'}';
 }
-function applyRemote(remote){
+function same(a,b){return canon(a)===canon(b);}
+function hasKey(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
+
+/* one field, three versions: what it was at the last sync, here, and on the remote.
+   Only a field that both sides changed is a real conflict, and only that one is
+   decided by the timestamp. */
+function pick3(base,local,remote,preferRemote){
+  var hasL=local!==undefined,hasR=remote!==undefined,hasB=base!==undefined;
+  if(!hasL&&!hasR) return undefined;
+  if(!hasL) return same(remote,base)?undefined:remote;   /* deleted here, untouched there */
+  if(!hasR) return same(local,base)?undefined:local;     /* deleted there, untouched here */
+  if(same(local,remote)) return local;
+  if(hasB&&same(local,base)) return remote;              /* only the other device changed it */
+  if(hasB&&same(remote,base)) return local;              /* only this device changed it */
+  return preferRemote?remote:local;                      /* both changed it: newest copy wins */
+}
+function mergeMap(base,local,remote,preferRemote){
+  base=base||{};local=local||{};remote=remote||{};
+  var out={},ks={},k;
+  for(k in local) if(hasKey(local,k)) out[k]=local[k];
+  for(k in base) if(hasKey(base,k)) ks[k]=1;
+  for(k in local) if(hasKey(local,k)) ks[k]=1;
+  for(k in remote) if(hasKey(remote,k)) ks[k]=1;
+  for(k in ks){
+    var v=pick3(base[k],local[k],remote[k],preferRemote);
+    if(v===undefined) delete out[k]; else out[k]=v;
+  }
+  return out;
+}
+function mergeList(base,local,remote,preferRemote){
+  base=base||[];local=local||[];remote=remote||[];
+  var bm={},lm={},rm={},order=[],seen={},out=[],noid=[];
+  base.forEach(function(x){if(x&&x.id!=null)bm[x.id]=x;});
+  local.forEach(function(x){if(x&&x.id!=null)lm[x.id]=x;});
+  remote.forEach(function(x){if(x&&x.id!=null)rm[x.id]=x;});
+  [local,remote].forEach(function(arr){arr.forEach(function(x){
+    if(x&&x.id!=null){ if(!seen[x.id]){seen[x.id]=1;order.push(x.id);} }
+    else if(x!=null) noid.push(x);
+  });});
+  order.forEach(function(id){
+    var v=pick3(bm[id],lm[id],rm[id],preferRemote);
+    if(v!==undefined) out.push(v);
+  });
+  for(var i=0;i<noid.length;i++) out.push(noid[i]);
+  return out;
+}
+function mergeWeights(base,local,remote,preferRemote){
+  function toMap(a){var m={};(a||[]).forEach(function(w){if(w&&w.date)m[w.date]=w;});return m;}
+  var m=mergeMap(toMap(base),toMap(local),toMap(remote),preferRemote);
+  return Object.keys(m).sort().map(function(k){return m[k];});
+}
+function mergeSessions(base,local,remote){
+  function tally(a){
+    var c={},v={};
+    (a||[]).forEach(function(x){
+      if(!x||typeof x!=='object') return;
+      var k=x.date+'|'+x.subject+'|'+x.min;
+      c[k]=(c[k]||0)+1; v[k]=x;
+    });
+    return {c:c,v:v};
+  }
+  var b=tally(base),l=tally(local),r=tally(remote),ks={},k,out=[];
+  for(k in b.c) ks[k]=1;
+  for(k in l.c) ks[k]=1;
+  for(k in r.c) ks[k]=1;
+  for(k in ks){
+    var bc=b.c[k]||0,lc=l.c[k]||0,rc=r.c[k]||0,n;
+    if(lc===bc) n=rc;
+    else if(rc===bc) n=lc;
+    else n=Math.max(lc,rc);
+    for(var i=0;i<n;i++) out.push(clone(l.v[k]||r.v[k]||b.v[k]));
+  }
+  return out;
+}
+/* first merge on a device that never synced: a goal or skill the remote already has by
+   name is not added a second time (that is the untouched starter list on a new device) */
+function dropDupesByName(list,remote){
+  var byName={},ids={};
+  (remote||[]).forEach(function(x){if(x&&x.name!=null)byName[String(x.name)]=1;});
+  (remote||[]).forEach(function(x){if(x&&x.id!=null)ids[x.id]=1;});
+  return (list||[]).filter(function(x){
+    if(!x||x.name==null) return true;
+    if(x.id!=null&&ids[x.id]) return true;
+    return !(String(x.name) in byName);
+  });
+}
+function mergeState(base,local,remote){
+  var b=base||{},l=local||{},r=remote||{};
+  /* no common ancestor yet (a device that never synced this way): keep the shared copy
+     for a field that disagrees, because that is the one the other device has been showing.
+     With a base, only a field both sides really changed goes by the timestamp. */
+  var preferRemote=base?((Number(r.updatedAt)||0)>(Number(l.updatedAt)||0)):true;
+  var out=clone(l);
+  out.version=Math.max(Number(l.version)||2,Number(r.version)||2);
+  out.goals=mergeList(b.goals,l.goals,r.goals,preferRemote);
+  out.skills=mergeList(b.skills,l.skills,r.skills,preferRemote);
+  out.achievements=mergeList(b.achievements,l.achievements,r.achievements,preferRemote);
+  out.days=mergeMap(b.days,l.days,r.days,preferRemote);
+  out.reviews=mergeMap(b.reviews,l.reviews,r.reviews,preferRemote);
+  out.weights=mergeWeights(b.weights,l.weights,r.weights,preferRemote);
+  out.sessions=mergeSessions(b.sessions,l.sessions,r.sessions);
+  var br=b.roadmap||{},lr=l.roadmap||{},rr=r.roadmap||{};
+  out.roadmap={
+    done:mergeMap(br.done,lr.done,rr.done,preferRemote),
+    specDone:mergeMap(br.specDone,lr.specDone,rr.specDone,preferRemote),
+    spec:(pick3(br.spec,lr.spec,rr.spec,preferRemote)||null)
+  };
+  var bs=b.settings||{},ls=l.settings||{},rs=r.settings||{};
+  out.settings={lastExport:(pick3(bs.lastExport,ls.lastExport,rs.lastExport,preferRemote)||null)};
+  out.ui=clone(l.ui||{month:null});   /* which month is on screen is this device's own business */
+  out.updatedAt=Math.max(Number(l.updatedAt)||0,Number(r.updatedAt)||0);
+  if(!base){
+    out.goals=dropDupesByName(out.goals,r.goals);
+    out.skills=dropDupesByName(out.skills,r.skills);
+  }
+  return migrate(out);
+}
+
+/* ---------- sync lifecycle ---------- */
+function applyMerged(merged,remoteGave){
   applyingRemote=true;
-  S=migrate(remote.data||{});
-  S.updatedAt=remote.updatedAt||Date.now();
+  S=merged;
   try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}
   applyingRemote=false;
   resetDraft();render();setLastSync();
   syncMsg('آخر مزامنة '+hhmm(),'ok');
-  toast('اتزامنت البيانات','جالك تحديث من الجهاز التاني.');
+  if(remoteGave) toast('اتزامنت البيانات','جالك تحديث من الجهاز التاني.');
+}
+function putState(state,sha){
+  var body={message:'sync '+hhmm(),content:b64e(payloadOf(state))};
+  if(sha)body.sha=sha;
+  return gh('PUT',dataPath(),body).then(function(r){
+    if(r&&r.content&&r.content.sha)setSha(r.content.sha);
+    return r;
+  });
+}
+function syncPass(attempt){
+  return getRemoteFile().catch(function(e){
+    if(e&&e.status===404) return null;   /* no data file yet; the PUT below reports a bad token */
+    throw e;
+  }).then(function(f){
+    if(!f||!f.content||!f.sha){
+      return putState(S,'').then(function(){
+        setBase(S);setLastSync();syncMsg('آخر مزامنة '+hhmm(),'ok');return 'pushed';
+      });
+    }
+    setSha(f.sha||'');
+    var remote=null;
+    try{remote=JSON.parse(b64d(f.content));}catch(e){remote=null;}
+    if(!remote||typeof remote!=='object'||!remote.data||typeof remote.data!=='object'){
+      syncMsg('الملف اللي على جيت هاب مش مقروء — مش هكتب فوقه','bad');
+      return 'blocked';
+    }
+    var merged;
+    if(!(Number(S.updatedAt)>0)){       /* nothing logged here yet: take the shared copy as it is */
+      merged=migrate(clone(remote.data));
+      merged.ui=clone(S.ui||{month:null});
+    }else{
+      merged=mergeState(getBase(),S,remote.data);
+    }
+    var localChanged=!same(merged,S);
+    var needPush=!same(merged,remote.data);
+    if(localChanged) applyMerged(merged,!same(remote.data,S));
+    if(!needPush){
+      setBase(merged);setLastSync();
+      if(!localChanged) syncMsg('آخر مزامنة '+hhmm(),'ok');
+      return 'pulled';
+    }
+    return putState(merged,f.sha).then(function(){
+      setBase(merged);setLastSync();syncMsg('آخر مزامنة '+hhmm(),'ok');
+      return localChanged?'merged':'pushed';
+    }).catch(function(e){
+      if(e&&e.status===409&&attempt<2){ setSha(''); return syncPass(attempt+1); }
+      throw e;
+    });
+  });
 }
 function syncNow(manual){
   if(!getToken()){
@@ -1391,23 +1569,20 @@ function syncNow(manual){
     if(manual)toast('محتاج التوكن','الصق التوكن في الخانة اللي تحت وبعدين دوس مزامنة.');
     return Promise.resolve(false);
   }
-  if(syncing)return Promise.resolve(false);
+  if(syncing){ syncQueued=true; return Promise.resolve(false); }
   syncing=true;syncMsg('بيعمل مزامنة…','busy');
-  return getRemoteFile().then(function(f){
-    if(!f||!f.content){setSha('');return putRemoteFile();}
-    setSha(f.sha||'');
-    var remote=null;
-    try{remote=JSON.parse(b64d(f.content));}catch(e){remote=null;}
-    if(remote&&remote.data&&(remote.updatedAt||0)>(S.updatedAt||0)){applyRemote(remote);return 'pulled';}
-    return putRemoteFile();
-  }).catch(function(e){
+  return syncPass(0).catch(function(e){
     if(e&&e.status===401){setToken('');setSha('');syncMsg('التوكن مش مقبول — الصق التوكن الجديد','bad');}
     else if(e&&e.status===409){setSha('');syncMsg('فيه تحديث — دوس مزامنة الآن','warn');}
     else if(e&&e.status===404){setToken('');setSha('');syncMsg('التوكن القديم مش هينفع — الصق التوكن الجديد','warn');}
     else{syncMsg('فيه مشكلة في الاتصال — جرّب مزامنة الآن','bad');}
     if(manual)toast('المزامنة مش شغالة','شوف التوكن والإنترنت وجرب تاني.');
     return false;
-  }).then(function(r){syncing=false;return r;});
+  }).then(function(r){
+    syncing=false;
+    if(syncQueued){syncQueued=false;scheduleSync();}
+    return r;
+  });
 }
 function scheduleSync(){
   if(applyingRemote||!getToken())return;
